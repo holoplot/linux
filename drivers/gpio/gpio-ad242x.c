@@ -41,10 +41,21 @@ static int ad242x_gpio_get_value(struct gpio_chip *chip, unsigned int gpio)
 {
 	struct ad242x_gpio *ad242x_gpio = gpiochip_get_data(chip);
 	struct regmap *regmap = ad242x_gpio->node->regmap;
-	unsigned int val;
+	unsigned int oen, reg, val;
 	int ret;
 
-	ret = regmap_read(regmap, AD242X_GPIODAT_IN, &val);
+	ret = regmap_read(regmap, AD242X_GPIOOEN, &oen);
+	if (ret < 0)
+		return ret;
+
+	/*
+	 * GPIODAT_IN only tracks pins with GPIOIEN set. direction_output()
+	 * clears GPIOIEN for the pin, so GPIODAT_IN never updates for an
+	 * output and always reads back 0. Read the output latch instead.
+	 */
+	reg = (oen & BIT(gpio)) ? AD242X_GPIODAT : AD242X_GPIODAT_IN;
+
+	ret = regmap_read(regmap, reg, &val);
 	if (ret < 0)
 		return ret;
 
